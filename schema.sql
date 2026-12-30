@@ -88,3 +88,6 @@ insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_typ
 values ('fotos', 'fotos', true, 2097152, array['image/webp','image/png','image/jpeg']);
 create policy "enviar foto" on storage.objects for insert to authenticated
   with check (bucket_id = 'fotos' and (storage.foldername(name))[1] = auth.uid()::text);
+
+revoke execute on function public.is_member(uuid), public.knows(uuid) from public, anon;
+grant execute on function public.is_member(uuid), public.knows(uuid) to authenticated;
