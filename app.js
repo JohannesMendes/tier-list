@@ -26,6 +26,9 @@ async function absorb(){
   S = merge(base.data, mineNow.data, data.data);
   row.title = mineNow.title !== base.title ? mineNow.title : data.title;
   base = {title:data.title, data:structuredClone(data.data)}; stamp = data.updated_at;
+  // entrou foto de alguém que ainda não conheço (amigo novo): busca o nome
+  const unknown = Object.values(S.items).map(i => authorOf(i.src)).filter(a => a && !people[a]);
+  if(unknown.length) await loadPeople([user.id, ...unknown]);
   render();
 }
 function busy(){ const a = document.activeElement;
@@ -70,12 +73,20 @@ function network(link){
   const known = {'instagram.com':'Instagram','tiktok.com':'TikTok','x.com':'X','twitter.com':'X','youtube.com':'YouTube','twitch.tv':'Twitch','facebook.com':'Facebook'};
   return known[h] || h;
 }
+// quem enviou a foto: cada um só consegue gravar na própria pasta do armazenamento
+const authorOf = src => src?.match(/\/fotos\/([0-9a-f-]{36})\//)?.[1];
+const authorName = id => id === user.id ? 'Você' : people[id] ? display(people[id]) : 'Alguém';
+function authorTag(tag, className, id){
+  const face = el('i', {className:'face'}); paint(face, people[id]);
+  return el(tag, {className}, face, el('b', {textContent:authorName(id)}));
+}
 function card(id){
   const it = S.items[id], c = el('div', {className:'card'});
   c.dataset.id = id; c.style.setProperty('--s', it.scale);
   c.append(el('img', {alt:it.name, onload:e => c.style.setProperty('--ar', e.target.naturalWidth / e.target.naturalHeight), src:it.src}));
   if(it.name) c.append(el('span', {className:'name', textContent:it.name}));
   const net = network(it.link); if(net) c.append(el('span', {className:'net', textContent:net}));
+  const by = authorOf(it.src); if(by) c.append(authorTag('span', 'by', by));
   c.tabIndex = 0; c.onkeydown = e => { if(e.key === 'Enter') show(id); };
   c.onpointerdown = e => drag(e, c);
   if(view) c.onclick = () => show(id);
@@ -143,7 +154,9 @@ function drag(e, c){
 }
 function show(id){
   current = id; const it = S.items[id];
-  $('dImg').src = it.src; $('dName').value = it.name; $('dName').readOnly = view;
+  $('dImg').src = it.src; const by = authorOf(it.src); $('dBy').hidden = !by;
+  if(by) $('dBy').replaceChildren('Colocada por', authorTag('span', 'dono', by));
+  $('dName').value = it.name; $('dName').readOnly = view;
   $('dLink').value = it.link; $('dScale').value = it.scale; go(); $('dlg').showModal();
 }
 function go(){ const u = url($('dLink').value); $('dGo').hidden = !u; if(u) $('dGo').href = u; else $('dGo').removeAttribute('href'); }
@@ -350,7 +363,7 @@ async function open(id){
   base = snap(); stamp = data.updated_at; dirty = false;
   $('remove').hidden = !owner; $('send').hidden = view; $('copy').hidden = $('blank').hidden = owner;
   const mem = await sb.from('members').select('user_id').eq('root_id', data.root_id);
-  await loadPeople([user.id, ...versions.map(v => v.owner), ...(mem.data || []).map(m => m.user_id)]);
+  await loadPeople([user.id, ...versions.map(v => v.owner), ...(mem.data || []).map(m => m.user_id), ...Object.values(S.items).map(i => authorOf(i.src)).filter(Boolean)]);
   $('people').replaceChildren(...(mem.data || []).filter(m => m.user_id !== user.id).map(m => person(people[m.user_id])));
   history.replaceState(null, '', '?lista=' + row.id); $('status').textContent = ''; screen('editor');
   const count = {};
