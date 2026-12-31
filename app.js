@@ -264,7 +264,8 @@ $('authForm').onsubmit = async e => {
     : mode === 'reset' ? await sb.auth.resetPasswordForEmail(email, {redirectTo:redirect})
     : await sb.auth.updateUser({password});
   $('authGo').disabled = false;
-  if(r.error) $('msg').textContent = mode === 'in' ? 'Não entrou: confira e-mail e senha (e se você já confirmou o e-mail).'
+  if(r.error) $('msg').textContent = r.error.name === 'AuthRetryableFetchError' ? 'Não consegui falar com o servidor. Teste em uma aba anônima ou em outra internet.'
+    : mode === 'in' ? (r.error.code === 'invalid_credentials' ? 'E-mail ou senha errados.' : 'Não entrou: ' + r.error.message)
     : mode === 'up' ? 'Não deu pra criar. Tente outro nome de usuário ou e-mail.' : r.error.message;
   else if(mode === 'up' && !r.data.session) $('msg').textContent = 'Conta criada. Abra o link que chegou no seu e-mail.';
   else if(mode === 'reset') $('msg').textContent = 'Se esse e-mail tiver conta, o link chega em instantes.';
