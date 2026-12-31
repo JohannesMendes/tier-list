@@ -1,7 +1,7 @@
 const $ = id => document.getElementById(id);
 const uid = () => crypto.randomUUID();
 const fresh = () => ({size:180, items:{}, pool:[], tiers:
-  [['S','#ff5d8f'],['A','#ff9f45'],['B','#ffd43b'],['C','#5ee6a8'],['D','#6fd3ff']]
+  [['S','#ff5d8f'],['A','#ff8126'],['B','#ffee3d'],['C','#5ee6a8'],['D','#6fd3ff']]
   .map(([name,color]) => ({id:uid(), name, color, items:[]}))});
 const sb = CONFIG.url ? supabase.createClient(CONFIG.url, CONFIG.key) : null;
 let mine = {}, people = {}, user, row, S = fresh(), view = true, current, versions = [], names = {};
@@ -105,7 +105,8 @@ function render(){
       btn('M6 6l12 12M18 6 6 18','Apagar linha', () => { S.pool.push(...t.items); S.tiers.splice(i,1); })));
     label.style.setProperty('--c', t.color);
     const zone = el('div', {className:'zone'}, ...t.items.map(card)); zone.dataset.tier = t.id;
-    return el('div', {className:'tier'}, label, zone);
+    const tier = el('div', {className:'tier'}, label, zone); tier.style.setProperty('--c', t.color);
+    return tier;
   }));
   $('pool').replaceChildren(...S.pool.map(card));
 }
@@ -245,13 +246,13 @@ $('png').onclick = async () => {
       }
       return { t, cards, height:Math.max(140, y + line + GAP*2, Math.ceil(t.name.length / 9) * 29 + 24) };
     }));
-    const cv = el('canvas', {width:W, height:110 + rows.reduce((s,r) => s + r.height + 2, 0)}), c = cv.getContext('2d');
+    const cv = el('canvas', {width:W, height:110 + rows.reduce((s,r) => s + r.height + 16, 0)}), c = cv.getContext('2d');
     c.fillStyle = '#000'; c.fillRect(0,0,cv.width,cv.height);
     c.fillStyle = '#fff'; c.font = '600 46px Geist, sans-serif'; c.textBaseline = 'middle'; c.fillText(row.title, 24, 55, W-48);
     let y = 110;
     for(const r of rows){
       c.fillStyle = '#0c0c0e'; c.fillRect(0,y,W,r.height);
-      c.fillStyle = r.t.color; c.fillRect(LABEL-4,y,4,r.height);
+      c.fillStyle = r.t.color; c.fillRect(LABEL-4,y,4,r.height); c.fillRect(0, y + r.height, W, 4);   // linha divisória do nível
       const size = r.t.name.length > 2 ? 24 : 54; c.font = `700 ${size}px Geist, sans-serif`; c.textAlign = 'center';
       const lines = ['']; // quebra o nome da linha em várias linhas
       for(const word of r.t.name.split(' ')){
@@ -267,7 +268,7 @@ $('png').onclick = async () => {
         const px = LABEL + GAP + k.x, py = y + GAP + k.y; c.drawImage(k.img, px, py, k.cw, k.ch);
         if(k.name){ c.fillStyle = '#000b'; c.fillRect(px, py+k.ch-34, k.cw, 34); c.fillStyle = '#fff'; c.font = '500 18px Geist, sans-serif'; c.fillText(k.name, px+8, py+k.ch-17, k.cw-16); }
       }
-      y += r.height + 2;
+      y += r.height + 16;
     }
     cv.toBlob(b => { const a = el('a', {href:URL.createObjectURL(b), download:(row.title.replace(/[^\p{L}\p{N} _-]/gu,'').trim() || 'tierlist') + '.png'}); a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); });
   } catch { alert('Não consegui gerar a imagem. Tente de novo.'); }
