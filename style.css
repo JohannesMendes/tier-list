@@ -101,6 +101,12 @@ h2{font-size:13px;font-weight:500;color:var(--mute);margin:24px 0 8px}
 .opHead .dono{display:inline-flex;align-items:center;gap:6px;color:var(--text)}.opHead b{font-weight:600}
 #opList p{margin:6px 0 0;overflow-wrap:anywhere}
 .opActs{display:flex;gap:6px;margin-top:8px}.opActs button{font-size:12px;padding:3px 10px;min-height:0}
+.viewer{position:relative;min-height:44px}
+.arrow{position:absolute;top:50%;transform:translateY(-50%);margin-top:-8px;width:40px;height:40px;padding:0;border-radius:50%;display:grid;place-items:center;font-size:24px;line-height:1;background:#000c}
+.arrow[hidden]{display:none}#dPrev{left:0}#dNext{right:0}
+#dPos{margin:-8px 0 14px;text-align:center;font-size:12px;color:var(--mute)}
+.card.last::after{border:3px solid #fff}
+.card.last::before{content:"Último visto";position:absolute;left:50%;bottom:30px;transform:translateX(-50%);z-index:1;padding:2px 8px;border-radius:999px;background:#fff;color:#000;font-size:10.5px;font-weight:700;line-height:1.4;white-space:nowrap;pointer-events:none}
 .card.ghost{opacity:.3}
 .drag{position:fixed;pointer-events:none;z-index:9;box-shadow:0 16px 40px #000d}
 

@@ -139,6 +139,12 @@ async function removeOpinion(item, who){
 $('opSend').onclick = sendOpinion;
 $('opText').onkeydown = e => { if(e.key === 'Enter'){ e.preventDefault(); sendOpinion(); } };
 
+// última foto que abri nesta lista (fica guardada só no meu aparelho)
+const seen = { get(){ try { return localStorage['visto:' + row.id] } catch {} }, set(id){ try { localStorage['visto:' + row.id] = id } catch {} } };
+function markSeen(id){
+  seen.set(id);
+  document.querySelectorAll('.card').forEach(c => c.classList.toggle('last', c.dataset.id === id));
+}
 function card(id){
   const it = S.items[id], c = el('div', {className:'card'});
   c.dataset.id = id; c.style.setProperty('--s', it.scale);
@@ -149,7 +155,7 @@ function card(id){
   c.tabIndex = 0; c.onkeydown = e => { if(e.key === 'Enter') show(id); };
   c.onpointerdown = e => drag(e, c);
   if(view) c.onclick = () => show(id);
-  badge(c);
+  badge(c); c.classList.toggle('last', seen.get() === id);
   return c;
 }
 function render(){
@@ -214,6 +220,10 @@ function drag(e, c){
 }
 function show(id){
   current = id; const it = S.items[id];
+  const at = S.pool.indexOf(id), many = at >= 0 && S.pool.length > 1;
+  $('dPrev').hidden = $('dNext').hidden = !many;
+  $('dPos').hidden = at < 0; $('dPos').textContent = 'Sem classificação: ' + (at + 1) + ' de ' + S.pool.length;
+  markSeen(id);
   $('dImg').src = it.src; const by = authorOf(it.src); $('dBy').hidden = !by;
   if(by) $('dBy').replaceChildren('Colocada por', authorTag('span', 'dono', by));
   $('dName').value = it.name; $('dName').readOnly = view;
@@ -225,8 +235,15 @@ function show(id){
 function go(){ const u = url($('dLink').value); $('dGo').hidden = !u; if(u) $('dGo').href = u; else $('dGo').removeAttribute('href'); }
 $('dLink').oninput = go;
 $('dClose').onclick = () => $('dlg').close();
-$('dlg').onclose = () => { const it = S.items[current]; if(view || !it) return;
-  it.name = $('dName').value.trim(); it.link = $('dLink').value.trim(); it.scale = +$('dScale').value; render(); save(); };
+function keep(){ const it = S.items[current]; if(view || !it) return;
+  const next = {name:$('dName').value.trim(), link:$('dLink').value.trim(), scale:+$('dScale').value};
+  if(Object.entries(next).every(([k,v]) => it[k] === v)) return;
+  Object.assign(it, next); render(); save(); }
+function step(d){ const at = S.pool.indexOf(current); if(at < 0 || S.pool.length < 2) return;
+  keep(); show(S.pool[(at + d + S.pool.length) % S.pool.length]); }
+$('dPrev').onclick = () => step(-1); $('dNext').onclick = () => step(1);
+$('dlg').onkeydown = e => { if(e.target.closest('input,select') || !['ArrowLeft','ArrowRight'].includes(e.key)) return; e.preventDefault(); step(e.key === 'ArrowLeft' ? -1 : 1); };
+$('dlg').onclose = () => { keep(); if(document.activeElement?.classList.contains('card')) document.activeElement.blur(); document.querySelector('.card.last')?.scrollIntoView({block:'nearest', behavior:'smooth'}); };
 $('dDel').onclick = () => { delete S.items[current];
   S.pool = S.pool.filter(i => i !== current); S.tiers.forEach(t => t.items = t.items.filter(i => i !== current));
   $('dlg').close(); render(); save(); };
