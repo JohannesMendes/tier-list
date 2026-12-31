@@ -86,12 +86,27 @@ h2{font-size:13px;font-weight:500;color:var(--mute);margin:24px 0 8px}
 #dBy[hidden]{display:none}
 #dBy .dono{display:inline-flex;align-items:center;gap:6px;color:var(--text)}
 #dBy b{font-weight:500}
+.card .ops{right:6px;top:6px;min-width:20px;padding:0 6px;border-radius:999px;background:#fff;color:#000;font-weight:700;text-align:center}
+#ops{margin-top:16px;padding-top:14px;border-top:1px solid var(--line)}
+#ops h3{margin:0 0 8px;font-size:14px;font-weight:600}
+#opTiers{display:flex;flex-wrap:wrap;gap:6px}
+#opTiers button{padding:4px;min-height:0;border:2px solid transparent;background:none;border-radius:9px}
+#opTiers button[aria-pressed=true]{border-color:#fff}
+.chip{display:inline-block;min-width:30px;max-width:160px;padding:2px 8px;border-radius:6px;background:var(--c);color:#000;font-style:normal;font-weight:700;font-size:13px;text-align:center;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;vertical-align:middle}
+.opForm{display:flex;gap:8px;margin-top:8px}.opForm input{flex:1;min-width:0}
+#opMsg{margin:6px 0 0;font-size:12.5px;color:var(--mute)}#opMsg:empty{display:none}
+#opList{list-style:none;margin:10px 0 0;padding:0;display:grid;gap:8px}
+#opList li{border:1px solid var(--line);border-radius:10px;padding:8px 10px;font-size:13px}
+.opHead{display:flex;flex-wrap:wrap;align-items:center;gap:6px;color:var(--mute)}
+.opHead .dono{display:inline-flex;align-items:center;gap:6px;color:var(--text)}.opHead b{font-weight:600}
+#opList p{margin:6px 0 0;overflow-wrap:anywhere}
+.opActs{display:flex;gap:6px;margin-top:8px}.opActs button{font-size:12px;padding:3px 10px;min-height:0}
 .card.ghost{opacity:.3}
 .drag{position:fixed;pointer-events:none;z-index:9;box-shadow:0 16px 40px #000d}
 
 dialog{margin:auto;background:var(--s1);color:var(--text);border:1px solid var(--line2);border-radius:14px;padding:20px;width:min(460px,94vw);max-height:94vh}
 dialog::backdrop{background:#000c;backdrop-filter:blur(4px)}
-#dImg{display:block;max-width:100%;max-height:50vh;margin:0 auto 16px;border-radius:8px}
+#dImg{display:block;max-width:100%;max-height:34vh;margin:0 auto 16px;border-radius:8px}
 .stack{display:flex;flex-direction:column;gap:12px;align-items:stretch}
 .row{display:flex;gap:8px;flex-wrap:wrap;margin-top:16px;align-items:center}
 .center{align-items:center;text-align:center}

@@ -115,6 +115,13 @@
   <div class="row edit">Tamanho desta foto
     <select id="dScale"><option value="0.7">Pequena</option><option value="1">Normal</option><option value="1.5">Grande</option><option value="2.2">Enorme</option></select>
   </div>
+  <section id="ops">
+    <h3>Onde você colocaria?</h3>
+    <div id="opTiers"></div>
+    <div class="opForm"><input type="text" id="opText" maxlength="300" placeholder="Escreva o que você acha"><button type="button" id="opSend">Mandar</button></div>
+    <p id="opMsg" role="status"></p>
+    <ul id="opList"></ul>
+  </section>
   <div class="row">
     <a class="btn primary" id="dGo" target="_blank" rel="noopener noreferrer">Abrir perfil</a>
     <button id="dClose">Fechar</button>

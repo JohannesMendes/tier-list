@@ -168,3 +168,27 @@ $$ select o.name from storage.objects o
     and not exists (select 1 from public.profiles p where strpos(coalesce(p.avatar,''), o.name) > 0) $$;
 revoke execute on function public.orphan_photos() from public, anon;
 grant execute on function public.orphan_photos() to authenticated;
+
+-- opiniões: quem vê a lista pode dizer onde colocaria cada foto
+create table public.opinions (
+  list_id uuid not null references public.lists on delete cascade,
+  item_id text not null check (length(item_id) <= 64),
+  user_id uuid not null default auth.uid() references public.profiles on delete cascade,
+  tier_id text check (length(tier_id) <= 64),
+  body text not null default '' check (length(body) <= 300),
+  updated_at timestamptz not null default now(),
+  primary key (list_id, item_id, user_id),
+  check (tier_id is not null or body <> '')
+);
+alter table public.opinions enable row level security;
+revoke all on public.opinions from anon;
+grant select, insert, update, delete on public.opinions to authenticated;
+create policy "ver opinioes" on public.opinions for select to authenticated
+  using (exists (select 1 from public.lists l where l.id = list_id));
+create policy "opinar" on public.opinions for insert to authenticated
+  with check (user_id = auth.uid() and exists (select 1 from public.lists l where l.id = list_id));
+create policy "mudar minha opiniao" on public.opinions for update to authenticated
+  using (user_id = auth.uid())
+  with check (user_id = auth.uid() and exists (select 1 from public.lists l where l.id = list_id));
+create policy "apagar opiniao" on public.opinions for delete to authenticated
+  using (user_id = auth.uid() or exists (select 1 from public.lists l where l.id = list_id and l.owner = auth.uid()));

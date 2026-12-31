@@ -51,7 +51,7 @@ function flush(){ clearTimeout(timer);
 function watch(){
   unwatch();
   channel = sb.channel?.('lista-' + row.id).on('postgres_changes', {event:'UPDATE', schema:'public', table:'lists', filter:'id=eq.' + row.id}, () => pull()).subscribe();
-  poll = setInterval(() => { if(dirty) flush(); else pull(); }, 3000);
+  poll = setInterval(() => { if(dirty) flush(); else pull(); loadOpinions(); }, 3000);
 }
 function unwatch(){ clearInterval(poll); if(channel) sb.removeChannel(channel); channel = null; }
 addEventListener('pointerdown', () => busyPointer = true, true);
@@ -80,6 +80,65 @@ function authorTag(tag, className, id){
   const face = el('i', {className:'face'}); paint(face, people[id]);
   return el(tag, {className}, face, el('b', {textContent:authorName(id)}));
 }
+// ---------- opiniões ----------
+let opinions = [], opSig = '', opTier = null;
+const opsOf = id => opinions.filter(o => o.item_id === id);
+async function loadOpinions(){
+  const id = row?.id; if(!id) return;
+  const { data, error } = await sb.from('opinions').select('item_id,user_id,tier_id,body,updated_at').eq('list_id', id).order('updated_at');
+  if(error || row?.id !== id) return;
+  const unknown = data.map(o => o.user_id).filter(u => !people[u]);
+  if(unknown.length) await loadPeople([user.id, ...unknown]);
+  const sig = id + JSON.stringify(data); if(sig === opSig) return;
+  opSig = sig; opinions = data;
+  document.querySelectorAll('.card:not(.drag)').forEach(badge);
+  if($('dlg').open) renderOpinions();
+}
+function badge(c){
+  c.querySelector('.ops')?.remove();
+  const n = opsOf(c.dataset.id).length; if(!n) return;
+  c.append(el('span', {className:'ops', textContent:n, title:n === 1 ? '1 opinião' : n + ' opiniões'}));
+}
+const tierChip = t => { const c = el('em', {className:'chip', textContent:t.name || 'Sem nome'}); c.style.setProperty('--c', t.color); return c; };
+function renderOpinions(){
+  const id = current;
+  $('opList').replaceChildren(...opsOf(id).map(o => {
+    const t = S.tiers.find(t => t.id === o.tier_id), head = el('div', {className:'opHead'}, authorTag('span', 'dono', o.user_id));
+    if(t) head.append('colocaria em', tierChip(t));
+    const item = el('li', {}, head); if(o.body) item.append(el('p', {textContent:o.body}));
+    const acts = el('div', {className:'opActs'});
+    if(t && !view && !t.items.includes(id)) acts.append(el('button', {textContent:'Colocar lá', onclick:() => place(id, t.id)}));
+    if(o.user_id === user.id || row.owner === user.id) acts.append(el('button', {textContent:'Apagar', onclick:() => removeOpinion(id, o.user_id)}));
+    if(acts.childElementCount) item.append(acts);
+    return item;
+  }));
+}
+function renderPick(){
+  $('opTiers').replaceChildren(...S.tiers.map(t => {
+    const b = el('button', {type:'button', onclick:() => { opTier = opTier === t.id ? null : t.id; renderPick(); }}, tierChip(t));
+    b.setAttribute('aria-pressed', opTier === t.id); return b;
+  }));
+}
+function place(item, tier){
+  S.pool = S.pool.filter(i => i !== item); S.tiers.forEach(t => t.items = t.items.filter(i => i !== item));
+  S.tiers.find(t => t.id === tier).items.push(item); render(); renderOpinions(); save();
+}
+async function sendOpinion(){
+  const body = $('opText').value.trim(), item = current;
+  if(!opTier && !body) return $('opMsg').textContent = 'Escolha um nível ou escreva algo.';
+  const { error } = await sb.from('opinions').upsert({list_id:row.id, item_id:item, user_id:user.id, tier_id:opTier, body, updated_at:new Date().toISOString()}, {onConflict:'list_id,item_id,user_id'});
+  $('opMsg').textContent = error ? 'Não enviou. Tente de novo.' : 'Opinião enviada.';
+  if(!error) await loadOpinions();
+}
+async function removeOpinion(item, who){
+  const { error } = await sb.from('opinions').delete().eq('list_id', row.id).eq('item_id', item).eq('user_id', who);
+  if(fail(error)) return;
+  if(who === user.id){ opTier = null; $('opText').value = ''; renderPick(); }
+  $('opMsg').textContent = ''; await loadOpinions();
+}
+$('opSend').onclick = sendOpinion;
+$('opText').onkeydown = e => { if(e.key === 'Enter'){ e.preventDefault(); sendOpinion(); } };
+
 function card(id){
   const it = S.items[id], c = el('div', {className:'card'});
   c.dataset.id = id; c.style.setProperty('--s', it.scale);
@@ -90,6 +149,7 @@ function card(id){
   c.tabIndex = 0; c.onkeydown = e => { if(e.key === 'Enter') show(id); };
   c.onpointerdown = e => drag(e, c);
   if(view) c.onclick = () => show(id);
+  badge(c);
   return c;
 }
 function render(){
@@ -157,7 +217,10 @@ function show(id){
   $('dImg').src = it.src; const by = authorOf(it.src); $('dBy').hidden = !by;
   if(by) $('dBy').replaceChildren('Colocada por', authorTag('span', 'dono', by));
   $('dName').value = it.name; $('dName').readOnly = view;
-  $('dLink').value = it.link; $('dScale').value = it.scale; go(); $('dlg').showModal();
+  $('dLink').value = it.link; $('dScale').value = it.scale; go();
+  const own = opsOf(id).find(o => o.user_id === user.id);
+  opTier = own?.tier_id || null; $('opText').value = own?.body || ''; $('opMsg').textContent = ''; renderPick(); renderOpinions();
+  $('dlg').showModal();
 }
 function go(){ const u = url($('dLink').value); $('dGo').hidden = !u; if(u) $('dGo').href = u; else $('dGo').removeAttribute('href'); }
 $('dLink').oninput = go;
@@ -372,7 +435,8 @@ async function open(id){
     const b = el('button', {textContent:(v.owner === user.id ? 'Sua versão' : 'Versão de ' + display(people[v.owner])) + (n > 1 ? ' ' + n : ''), onclick:() => open(v.id)});
     b.setAttribute('aria-current', v.id === row.id); return b;
   }));
-  render(); watch();
+  opinions = []; opSig = '';
+  render(); watch(); await loadOpinions();
 }
 async function create(title, data, root){
   const id = uid();
@@ -400,7 +464,7 @@ async function makeLink(edit){
   const link = location.origin + location.pathname + '?convite=' + data;
   $('linkOut').value = link; $('linkOut').hidden = false; $('linkOut').select();
   const copied = await navigator.clipboard?.writeText(link).then(() => true, () => false);
-  $('shareMsg').textContent = (copied ? 'Link copiado. ' : 'Copie o link acima. ') + (edit ? 'Quem abrir edita junto com você.' : 'Quem abrir só vê, e pode fazer a própria.');
+  $('shareMsg').textContent = (copied ? 'Link copiado. ' : 'Copie o link acima. ') + (edit ? 'Quem abrir edita junto com você.' : 'Quem abrir vê, pode opinar nas fotos e fazer a própria.');
 }
 $('linkView').onclick = () => makeLink(false);
 $('linkEdit').onclick = () => makeLink(true);
