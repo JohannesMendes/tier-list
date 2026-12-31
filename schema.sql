@@ -91,3 +91,69 @@ create policy "enviar foto" on storage.objects for insert to authenticated
 
 revoke execute on function public.is_member(uuid), public.knows(uuid) from public, anon;
 grant execute on function public.is_member(uuid), public.knows(uuid) to authenticated;
+
+-- links de compartilhamento e edição conjunta
+alter table public.lists add column no_link boolean not null default false;
+create table public.links (
+  token text primary key default replace(gen_random_uuid()::text, '-', ''),
+  list_id uuid not null references public.lists on delete cascade,
+  can_edit boolean not null,
+  unique (list_id, can_edit)
+);
+create table public.editors (
+  list_id uuid not null references public.lists on delete cascade,
+  user_id uuid not null references public.profiles on delete cascade,
+  primary key (list_id, user_id)
+);
+alter table public.links enable row level security;
+alter table public.editors enable row level security;
+create policy "ver meu acesso" on public.editors for select to authenticated using (user_id = auth.uid());
+
+create function public.guard_link() returns trigger language plpgsql security definer set search_path = '' as
+$$ begin
+  if tg_op = 'UPDATE' then new.no_link := old.no_link; else new.no_link := false; end if;
+  if not new.no_link and exists (
+    select 1 from public.lists l, jsonb_each(coalesce(l.data->'items','{}')) a, jsonb_each(coalesce(new.data->'items','{}')) b
+    where l.no_link and a.value->>'src' = b.value->>'src')
+  then new.no_link := true; end if;
+  return new;
+end $$;
+create trigger guard_link before insert or update on public.lists for each row execute function public.guard_link();
+
+create function public.create_link(list uuid, edit boolean) returns text language plpgsql security definer set search_path = '' as
+$$ declare t text; r uuid;
+begin
+  select root_id into r from public.lists where id = list and owner = auth.uid();
+  if r is null then raise exception 'Só o dono da lista cria link'; end if;
+  if exists (select 1 from public.lists where root_id = r and no_link) then raise exception 'Esta lista não pode ser compartilhada por link'; end if;
+  insert into public.links (list_id, can_edit) values (list, edit) on conflict (list_id, can_edit) do nothing;
+  select token into t from public.links where list_id = list and can_edit = edit;
+  return t;
+end $$;
+
+create function public.join_link(t text) returns uuid language plpgsql security definer set search_path = '' as
+$$ declare k record;
+begin
+  if auth.uid() is null then raise exception 'Entre na sua conta'; end if;
+  select l.id, l.root_id, l.owner, x.can_edit into k from public.links x join public.lists l on l.id = x.list_id where x.token = t;
+  if k.id is null or exists (select 1 from public.lists where root_id = k.root_id and no_link) then raise exception 'Link inválido ou desativado'; end if;
+  insert into public.members values (k.root_id, auth.uid()) on conflict do nothing;
+  if k.can_edit and k.owner <> auth.uid() then insert into public.editors values (k.id, auth.uid()) on conflict do nothing; end if;
+  return k.id;
+end $$;
+
+create function public.stop_links(list uuid) returns void language plpgsql security definer set search_path = '' as
+$$ begin
+  if not exists (select 1 from public.lists where id = list and owner = auth.uid()) then raise exception 'Só o dono da lista desativa'; end if;
+  delete from public.links where list_id = list;
+  delete from public.editors where list_id = list;
+end $$;
+
+drop policy "editar a minha" on public.lists;
+create policy "editar a minha ou convidado" on public.lists for update to authenticated
+  using (owner = auth.uid() or exists (select 1 from public.editors e where e.list_id = id and e.user_id = auth.uid()))
+  with check (owner = auth.uid() or exists (select 1 from public.editors e where e.list_id = id and e.user_id = auth.uid()));
+revoke execute on function public.guard_link() from public, anon, authenticated;
+revoke execute on function public.create_link(uuid, boolean), public.join_link(text), public.stop_links(uuid) from public, anon;
+grant execute on function public.create_link(uuid, boolean), public.join_link(text), public.stop_links(uuid) to authenticated;
+alter publication supabase_realtime add table public.lists;

@@ -139,3 +139,8 @@ dialog .row select{width:auto}
 @keyframes rise{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:none}}
 @keyframes leave{to{opacity:0;visibility:hidden}}
 #tracks .loop[aria-pressed=true]{color:#000;background:#fff}
+
+#linkOut{width:100%;margin-top:12px}
+#share .field{display:block;margin-top:20px}#share .field input{width:100%;margin-top:6px}
+body.view #pool{margin-top:16px}
+#shareMsg{margin-top:12px;min-height:18px}

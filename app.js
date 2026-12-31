@@ -5,20 +5,55 @@ const fresh = () => ({size:180, items:{}, pool:[], tiers:
   .map(([name,color]) => ({id:uid(), name, color, items:[]}))});
 const sb = CONFIG.url ? supabase.createClient(CONFIG.url, CONFIG.key) : null;
 let mine = {}, people = {}, user, row, S = fresh(), view = true, current, versions = [], names = {};
-let timer, dirty = false;
+let timer, dirty = false, base = null, stamp = null, channel = null, poll = null, busyPointer = false;
+const invite = new URLSearchParams(location.search).get('convite');
+if(invite) sessionStorage.convite = invite;
+const snap = () => structuredClone({title:row.title, data:S});
 
 // ---------- salvar ----------
 function save(){ if(view) return; dirty = true; $('status').textContent = 'Salvando…';
   clearTimeout(timer); timer = setTimeout(flush, 700); }
 let saving = Promise.resolve();
+const queue = job => saving = saving.then(job).catch(() => { $('status').textContent = 'Sem conexão; tento de novo.'; });
+// traz o que os outros salvaram e junta com o que ainda não salvei
+async function absorb(){
+  const id = row?.id; if(!id) return;
+  const head = await sb.from('lists').select('updated_at').eq('id', id).single();
+  if(head.error || head.data.updated_at === stamp) return;
+  const { data, error } = await sb.from('lists').select('title,data,updated_at').eq('id', id).single();
+  if(error || row?.id !== id) return;
+  const mineNow = snap();
+  S = merge(base.data, mineNow.data, data.data);
+  row.title = mineNow.title !== base.title ? mineNow.title : data.title;
+  base = {title:data.title, data:structuredClone(data.data)}; stamp = data.updated_at;
+  render();
+}
+function busy(){ const a = document.activeElement;
+  return busyPointer || $('dlg').open || (a && (a.isContentEditable || a.id === 'title' || a.type === 'color')); }
+function pull(){ if(!row || busy()) return; return queue(async () => { if(!busy()) await absorb(); }); }
 function flush(){ clearTimeout(timer);
-  return saving = saving.then(async () => {
-    if(!dirty) return; dirty = false;
-    const { error } = await sb.from('lists').update({ title:row.title, data:S }).eq('id', row.id);
-    if(error){ dirty = true; $('status').textContent = 'Não salvou. Confira a internet; tento de novo na próxima mudança.'; }
-    else $('status').textContent = 'Salvo';
+  return queue(async () => {
+    for(let tries = 0; dirty && row && tries < 5; tries++){
+      dirty = false;
+      const id = row.id, sent = snap();
+      const { data, error } = await sb.from('lists').update(sent).eq('id', id).eq('updated_at', stamp).select('updated_at');
+      if(error){ dirty = true; $('status').textContent = 'Não salvou. Confira a internet; tento de novo.'; return; }
+      if(data.length){ base = sent; stamp = data[0].updated_at; if(!dirty) $('status').textContent = 'Salvo'; return; }
+      dirty = true; const before = stamp;
+      await absorb();                       // alguém salvou antes: junto e tento de novo
+      if(stamp === before){ dirty = false; $('status').textContent = 'Você não pode mais editar esta lista.'; return; }
+    }
   });
 }
+function watch(){
+  unwatch();
+  channel = sb.channel?.('lista-' + row.id).on('postgres_changes', {event:'UPDATE', schema:'public', table:'lists', filter:'id=eq.' + row.id}, () => pull()).subscribe();
+  poll = setInterval(() => { if(dirty) flush(); else pull(); }, 3000);
+}
+function unwatch(){ clearInterval(poll); if(channel) sb.removeChannel(channel); channel = null; }
+addEventListener('pointerdown', () => busyPointer = true, true);
+addEventListener('pointerup', () => busyPointer = false, true);
+addEventListener('pointercancel', () => busyPointer = false, true);
 addEventListener('beforeunload', e => { if(dirty){ flush(); e.preventDefault(); } });
 
 function url(v){
@@ -131,7 +166,7 @@ async function upload(f, max){
 }
 async function addFiles(list, tier){
   if(view || !user) return;
-  const target = row.id, state = S;
+  const target = row.id;
   for(const f of list){
     if(!f.type.startsWith('image/')) continue;
     $('status').textContent = 'Enviando foto…';
@@ -139,8 +174,8 @@ async function addFiles(list, tier){
       const src = await upload(f, 1400);
       if(row?.id !== target) return;
       const id = uid();
-      state.items[id] = {src, name:'', link:'', scale:1};
-      (state.tiers.find(t => t.id === tier)?.items || state.pool).push(id);
+      S.items[id] = {src, name:'', link:'', scale:1};
+      (S.tiers.find(t => t.id === tier)?.items || S.pool).push(id);
       render(); save();
     } catch { alert('Não consegui enviar ' + f.name); }
   }
@@ -267,14 +302,14 @@ $('authForm').onsubmit = async e => {
   if(r.error) $('msg').textContent = r.error.name === 'AuthRetryableFetchError' ? 'Não consegui falar com o servidor. Teste em uma aba anônima ou em outra internet.'
     : mode === 'in' ? (r.error.code === 'invalid_credentials' ? 'E-mail ou senha errados.' : 'Não entrou: ' + r.error.message)
     : mode === 'up' ? 'Não deu pra criar. Tente outro nome de usuário ou e-mail.' : r.error.message;
-  else if(mode === 'up' && !r.data.session) $('msg').textContent = 'Conta criada. Abra o link que chegou no seu e-mail.';
+  else if(mode === 'up' && !r.data.session){ if(sessionStorage.convite) localStorage.convite = sessionStorage.convite; $('msg').textContent = 'Conta criada. Abra o link que chegou no seu e-mail.'; }
   else if(mode === 'reset') $('msg').textContent = 'Se esse e-mail tiver conta, o link chega em instantes.';
   else if(mode === 'pass'){ authMode('in'); enter(r.data.user); }
 };
 
 function fail(error){ if(error) alert('Deu erro: ' + error.message); return !!error; }
 async function home(){
-  await flush(); row = null; history.replaceState(null, '', location.pathname); screen('home');
+  await flush(); unwatch(); row = null; history.replaceState(null, '', location.pathname); screen('home');
   const { data, error } = await sb.from('lists').select('id,root_id,owner,title,data,updated_at').order('updated_at', {ascending:false});
   if(fail(error)) return;
   await loadPeople([user.id, ...data.map(l => l.owner)]);
@@ -294,7 +329,11 @@ async function open(id){
   if(error) return home();
   const res = await sb.from('lists').select('id,owner,created_at').eq('root_id', data.root_id).order('created_at');
   if(fail(res.error)) return;
-  row = data; S = data.data; versions = res.data; view = row.owner !== user.id;
+  const owner = data.owner === user.id;
+  const invited = !owner && !!(await sb.from('editors').select('list_id').eq('list_id', id).eq('user_id', user.id)).data?.length;
+  row = data; S = data.data; versions = res.data; view = !owner && !invited;
+  base = snap(); stamp = data.updated_at; dirty = false;
+  $('remove').hidden = !owner; $('send').hidden = view; $('copy').hidden = $('blank').hidden = owner;
   const mem = await sb.from('members').select('user_id').eq('root_id', data.root_id);
   await loadPeople([user.id, ...versions.map(v => v.owner), ...(mem.data || []).map(m => m.user_id)]);
   $('people').replaceChildren(...(mem.data || []).filter(m => m.user_id !== user.id).map(m => person(people[m.user_id])));
@@ -305,7 +344,7 @@ async function open(id){
     const b = el('button', {textContent:(v.owner === user.id ? 'Sua versão' : 'Versão de ' + display(people[v.owner])) + (n > 1 ? ' ' + n : ''), onclick:() => open(v.id)});
     b.setAttribute('aria-current', v.id === row.id); return b;
   }));
-  render();
+  render(); watch();
 }
 async function create(title, data, root){
   const id = uid();
@@ -324,23 +363,51 @@ $('remove').onclick = async () => {
   const { error } = await sb.from('lists').delete().eq('id', row.id);
   if(!fail(error)) home();
 };
-$('send').onclick = async () => {
-  const to = prompt('Nome de usuário de quem vai receber:')?.trim().replace(/^@/, '');
-  if(!to) return;
+$('send').onclick = () => {
+  $('linkRow').hidden = row.owner !== user.id; $('linkOut').hidden = true; $('shareMsg').textContent = '';
+  $('toUser').value = ''; $('share').showModal();
+};
+$('shareClose').onclick = () => $('share').close();
+async function makeLink(edit){
+  await flush();
+  const { data, error } = await sb.rpc('create_link', { list:row.id, edit });
+  if(error){ $('shareMsg').textContent = error.message; return; }
+  const link = location.origin + location.pathname + '?convite=' + data;
+  $('linkOut').value = link; $('linkOut').hidden = false; $('linkOut').select();
+  const copied = await navigator.clipboard?.writeText(link).then(() => true, () => false);
+  $('shareMsg').textContent = (copied ? 'Link copiado. ' : 'Copie o link acima. ') + (edit ? 'Quem abrir edita junto com você.' : 'Quem abrir só vê, e pode fazer a própria.');
+}
+$('linkView').onclick = () => makeLink(false);
+$('linkEdit').onclick = () => makeLink(true);
+$('linkStop').onclick = async () => {
+  const { error } = await sb.rpc('stop_links', { list:row.id });
+  $('linkOut').hidden = true;
+  $('shareMsg').textContent = error ? error.message : 'Links desativados e edição dos convidados removida.';
+};
+$('toSend').onclick = async () => {
+  const to = $('toUser').value.trim().replace(/^@/, '').toLowerCase(); if(!to) return;
   await flush();
   const { error } = await sb.rpc('share_list', { root:row.root_id, to_username:to });
-  if(!fail(error)) alert('Pronto. A tier list já aparece na conta de @' + to.toLowerCase() + '.');
+  $('shareMsg').textContent = error ? error.message : 'Pronto. Já aparece na conta de @' + to + '.';
 };
 $('out').onclick = () => { $('profile').close(); sb.auth.signOut(); };
 
-function enter(u){
+async function enter(u){
   user = u; window.autoMusic?.();
+  const token = sessionStorage.convite || localStorage.convite;
+  if(token){
+    delete sessionStorage.convite; delete localStorage.convite;
+    const { data, error } = await sb.rpc('join_link', { t:token });
+    if(!error) return open(data);
+    alert(error.message);
+  }
   const id = new URLSearchParams(location.search).get('lista');
   id ? open(id) : home();
 }
 authMode('in'); screen('auth');
+if(sessionStorage.convite) $('msg').textContent = 'Você recebeu uma tier list. Entre ou crie sua conta para ver.';
 sb?.auth.onAuthStateChange((event, session) => setTimeout(() => {
   if(event === 'PASSWORD_RECOVERY'){ authMode('pass'); screen('auth'); }
-  else if(!session){ user = row = null; people = {}; mine = {}; window.stopMusic?.(); history.replaceState(null, '', location.pathname); $('authForm').reset(); authMode('in'); screen('auth'); }
+  else if(!session){ unwatch(); user = row = null; people = {}; mine = {}; window.stopMusic?.(); history.replaceState(null, '', location.pathname); $('authForm').reset(); authMode('in'); screen('auth'); if(sessionStorage.convite) $('msg').textContent = 'Você recebeu uma tier list. Entre ou crie sua conta para ver.'; }
   else if(!user && mode !== 'pass') enter(session.user);
 }));
