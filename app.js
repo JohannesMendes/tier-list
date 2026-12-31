@@ -86,13 +86,17 @@ const opsOf = id => opinions.filter(o => o.item_id === id);
 async function loadOpinions(){
   const id = row?.id; if(!id) return;
   const { data, error } = await sb.from('opinions').select('item_id,user_id,tier_id,body,updated_at').eq('list_id', id).order('updated_at');
-  if(error || row?.id !== id) return;
+  if(error || row?.id !== id || opPending) return;
   const unknown = data.map(o => o.user_id).filter(u => !people[u]);
   if(unknown.length) await loadPeople([user.id, ...unknown]);
   const sig = id + JSON.stringify(data); if(sig === opSig) return;
   opSig = sig; opinions = data;
   document.querySelectorAll('.card:not(.drag)').forEach(badge);
-  if($('dlg').open) renderOpinions();
+  if($('dlg').open){
+    const own = opsOf(current).find(o => o.user_id === user.id);
+    opTier = own?.tier_id || null; renderPick(); renderOpinions();
+    if(document.activeElement !== $('opText') && !$('opText').value) $('opText').value = own?.body || '';
+  }
 }
 function badge(c){
   c.querySelector('.ops')?.remove();
@@ -115,7 +119,7 @@ function renderOpinions(){
 }
 function renderPick(){
   $('opTiers').replaceChildren(...S.tiers.map(t => {
-    const b = el('button', {type:'button', onclick:() => { opTier = opTier === t.id ? null : t.id; renderPick(); }}, tierChip(t));
+    const b = el('button', {type:'button', onclick:() => { opTier = opTier === t.id ? null : t.id; renderPick(); saveOpinion(); }}, tierChip(t));
     b.setAttribute('aria-pressed', opTier === t.id); return b;
   }));
 }
@@ -123,12 +127,26 @@ function place(item, tier){
   S.pool = S.pool.filter(i => i !== item); S.tiers.forEach(t => t.items = t.items.filter(i => i !== item));
   S.tiers.find(t => t.id === tier).items.push(item); render(); renderOpinions(); save();
 }
-async function sendOpinion(){
-  const body = $('opText').value.trim(), item = current;
-  if(!opTier && !body) return $('opMsg').textContent = 'Escolha um nível ou escreva algo.';
-  const { error } = await sb.from('opinions').upsert({list_id:row.id, item_id:item, user_id:user.id, tier_id:opTier, body, updated_at:new Date().toISOString()}, {onConflict:'list_id,item_id,user_id'});
-  $('opMsg').textContent = error ? 'Não enviou. Tente de novo.' : 'Opinião enviada.';
-  if(!error) await loadOpinions();
+// salva na hora: a tela muda já e a gravação vai em fila, na ordem dos toques
+let opQueue = Promise.resolve(), opPending = 0;
+function saveOpinion(){
+  const list = row?.id, item = current, tier = opTier, body = $('opText').value.trim();
+  const old = opsOf(item).find(o => o.user_id === user.id);
+  if((old?.tier_id || null) === tier && (old?.body || '') === body) return;
+  const gone = !tier && !body, me = user.id;
+  opinions = opinions.filter(o => o !== old);
+  if(!gone) opinions.push({item_id:item, user_id:me, tier_id:tier, body, updated_at:new Date().toISOString()});
+  opSig = ''; opPending++;
+  document.querySelectorAll('.card').forEach(badge); renderOpinions(); $('opMsg').textContent = 'Salvando…';
+  opQueue = opQueue.then(async () => {
+    const { error } = gone
+      ? await sb.from('opinions').delete().eq('list_id', list).eq('item_id', item).eq('user_id', me)
+      : await sb.from('opinions').upsert({list_id:list, item_id:item, user_id:me, tier_id:tier, body, updated_at:new Date().toISOString()}, {onConflict:'list_id,item_id,user_id'});
+    opPending--;
+    if(current === item) $('opMsg').textContent = error ? 'Não salvou. Confira a internet e toque de novo.' : 'Salvo.';
+    else if(error) alert('Uma opinião não foi salva. Confira a internet.');
+    if(error){ opSig = ''; await loadOpinions(); }
+  }).catch(() => { opPending = 0; $('opMsg').textContent = 'Não salvou. Confira a internet e toque de novo.'; });
 }
 async function removeOpinion(item, who){
   const { error } = await sb.from('opinions').delete().eq('list_id', row.id).eq('item_id', item).eq('user_id', who);
@@ -136,8 +154,9 @@ async function removeOpinion(item, who){
   if(who === user.id){ opTier = null; $('opText').value = ''; renderPick(); }
   $('opMsg').textContent = ''; await loadOpinions();
 }
-$('opSend').onclick = sendOpinion;
-$('opText').onkeydown = e => { if(e.key === 'Enter'){ e.preventDefault(); sendOpinion(); } };
+$('opSend').onclick = saveOpinion;
+$('opText').onchange = saveOpinion;
+$('opText').onkeydown = e => { if(e.key === 'Enter'){ e.preventDefault(); saveOpinion(); } };
 
 // última foto que abri nesta lista (fica guardada só no meu aparelho)
 const seen = { get(){ try { return localStorage['visto:' + row.id] } catch {} }, set(id){ try { localStorage['visto:' + row.id] = id } catch {} } };
@@ -235,7 +254,7 @@ function show(id){
 function go(){ const u = url($('dLink').value); $('dGo').hidden = !u; if(u) $('dGo').href = u; else $('dGo').removeAttribute('href'); }
 $('dLink').oninput = go;
 $('dClose').onclick = () => $('dlg').close();
-function keep(){ const it = S.items[current]; if(view || !it) return;
+function keep(){ const it = S.items[current]; if(!it) return; saveOpinion(); if(view) return;
   const next = {name:$('dName').value.trim(), link:$('dLink').value.trim(), scale:+$('dScale').value};
   if(Object.entries(next).every(([k,v]) => it[k] === v)) return;
   Object.assign(it, next); render(); save(); }
