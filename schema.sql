@@ -157,3 +157,14 @@ revoke execute on function public.guard_link() from public, anon, authenticated;
 revoke execute on function public.create_link(uuid, boolean), public.join_link(text), public.stop_links(uuid) from public, anon;
 grant execute on function public.create_link(uuid, boolean), public.join_link(text), public.stop_links(uuid) to authenticated;
 alter publication supabase_realtime add table public.lists;
+
+-- apagar fotos sem uso
+create policy "ver minhas fotos" on storage.objects for select to authenticated using (bucket_id = 'fotos' and (storage.foldername(name))[1] = auth.uid()::text);
+create policy "apagar minhas fotos" on storage.objects for delete to authenticated using (bucket_id = 'fotos' and (storage.foldername(name))[1] = auth.uid()::text);
+create function public.orphan_photos() returns setof text language sql stable security definer set search_path = '' as
+$$ select o.name from storage.objects o
+  where o.bucket_id = 'fotos' and (storage.foldername(o.name))[1] = auth.uid()::text and o.created_at < now() - interval '10 minutes'
+    and not exists (select 1 from public.lists l where strpos(l.data::text, o.name) > 0)
+    and not exists (select 1 from public.profiles p where strpos(coalesce(p.avatar,''), o.name) > 0) $$;
+revoke execute on function public.orphan_photos() from public, anon;
+grant execute on function public.orphan_photos() to authenticated;

@@ -149,3 +149,4 @@ body.view #pool{margin-top:16px}
 .tier,.tier:last-child{background:var(--s1);border:1px solid color-mix(in srgb,var(--c) 45%,#000);border-bottom:4px solid var(--c);border-radius:12px;overflow:hidden}
 #shareMsg:not(:empty){color:#ffb648;font-size:13.5px;line-height:1.45}
 #share button:disabled{opacity:.4;cursor:not-allowed}
+.itemWrap{display:flex;flex-direction:column;gap:6px}.itemWrap .item{flex:1}.itemWrap .del{align-self:flex-start;height:32px;color:#ff7a7a}

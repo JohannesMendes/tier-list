@@ -319,10 +319,24 @@ async function home(){
     const own = g.find(l => l.owner === user.id), l = own || g[0];
     const pics = Object.values(l.data.items).slice(0,4);
     const cover = el('span', {className:'cover'}, ...(pics.length ? pics.map(p => el('img', {src:p.src, alt:''})) : [el('em', {textContent:'Sem fotos'})]));
-    return el('button', {className:'item', onclick:() => open(l.id)}, cover, el('span', {className:'meta'}, el('b', {textContent:l.title}),
+    const item = el('button', {className:'item', onclick:() => open(l.id)}, cover, el('span', {className:'meta'}, el('b', {textContent:l.title}),
       el('small', {textContent:(own ? '' : 'Enviada para você · ') + g.map(v => display(people[v.owner])).join(', ')})));
+    const wrap = el('div', {className:'itemWrap'}, item);
+    if(own) wrap.append(el('button', {className:'del danger', textContent:'Apagar', onclick:() => removeList(own.id, own.title)}));
+    return wrap;
   }));
+  cleanPhotos().catch(() => {});
   if(!groups.length) $('lists').replaceChildren(el('div', {className:'empty', textContent:'Você ainda não tem nenhuma tier list. Crie a primeira.'}));
+}
+// remove do armazenamento as minhas fotos que nenhuma lista usa mais
+async function cleanPhotos(){
+  const { data } = await sb.rpc('orphan_photos');
+  if(data?.length) await sb.storage.from('fotos').remove(data);
+}
+async function removeList(id, title){
+  if(!confirm('Apagar "' + title + '"? Não dá pra desfazer.')) return;
+  const { error } = await sb.from('lists').delete().eq('id', id);
+  if(!fail(error)) await home();
 }
 async function open(id){
   await flush();
@@ -358,12 +372,7 @@ $('newList').onclick = () => create('Minha tier list', fresh());
 $('copy').onclick = () => create(row.title, structuredClone(S), row.root_id);
 $('blank').onclick = () => create(row.title, emptied(S), row.root_id);
 $('back').onclick = $('logo').onclick = home;
-$('remove').onclick = async () => {
-  if(!confirm('Apagar a sua versão? Não dá pra desfazer.')) return;
-  dirty = false; clearTimeout(timer);
-  const { error } = await sb.from('lists').delete().eq('id', row.id);
-  if(!fail(error)) home();
-};
+$('remove').onclick = () => { dirty = false; clearTimeout(timer); removeList(row.id, row.title); };
 $('send').onclick = () => {
   $('linkRow').hidden = row.owner !== user.id; $('linkOut').hidden = true; $('shareMsg').textContent = '';
   $('toUser').value = ''; $('linkView').disabled = $('linkEdit').disabled = !!row.no_link;
