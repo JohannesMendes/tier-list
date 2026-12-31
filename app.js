@@ -49,7 +49,7 @@ function flush(){ clearTimeout(timer);
   });
 }
 function watch(){
-  unwatch();
+  unwatch(); window.live?.start(row.id);
   channel = sb.channel?.('lista-' + row.id).on('postgres_changes', {event:'UPDATE', schema:'public', table:'lists', filter:'id=eq.' + row.id}, () => pull()).subscribe();
   poll = setInterval(() => { if(dirty) flush(); else pull(); loadOpinions(); }, 3000);
 }
@@ -422,7 +422,7 @@ $('authForm').onsubmit = async e => {
 
 function fail(error){ if(error) alert('Deu erro: ' + error.message); return !!error; }
 async function home(){
-  await flush(); unwatch(); row = null; history.replaceState(null, '', location.pathname); screen('home');
+  await flush(); unwatch(); window.live?.stop(); row = null; history.replaceState(null, '', location.pathname); screen('home');
   const { data, error } = await sb.from('lists').select('id,root_id,owner,title,data,updated_at').order('updated_at', {ascending:false});
   if(fail(error)) return;
   await loadPeople([user.id, ...data.map(l => l.owner)]);
@@ -533,6 +533,6 @@ authMode('in'); screen('auth');
 if(sessionStorage.convite) $('msg').textContent = 'Você recebeu uma tier list. Entre ou crie sua conta para ver.';
 sb?.auth.onAuthStateChange((event, session) => setTimeout(() => {
   if(event === 'PASSWORD_RECOVERY'){ authMode('pass'); screen('auth'); }
-  else if(!session){ unwatch(); user = row = null; people = {}; mine = {}; window.stopMusic?.(); history.replaceState(null, '', location.pathname); $('authForm').reset(); authMode('in'); screen('auth'); if(sessionStorage.convite) $('msg').textContent = 'Você recebeu uma tier list. Entre ou crie sua conta para ver.'; }
+  else if(!session){ unwatch(); window.live?.stop(); user = row = null; people = {}; mine = {}; window.stopMusic?.(); history.replaceState(null, '', location.pathname); $('authForm').reset(); authMode('in'); screen('auth'); if(sessionStorage.convite) $('msg').textContent = 'Você recebeu uma tier list. Entre ou crie sua conta para ver.'; }
   else if(!user && mode !== 'pass') enter(session.user);
 }));
