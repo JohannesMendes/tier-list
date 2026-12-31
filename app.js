@@ -245,7 +245,7 @@ function authMode(m){
   mode = m; $('msg').textContent = '';
   const t = {in:['Entrar','Entrar'], up:['Criar conta','Criar conta'], reset:['Recuperar senha','Mandar link'], pass:['Nova senha','Salvar senha']}[m];
   $('authTitle').textContent = t[0]; $('authGo').textContent = t[1];
-  const show = (id, on) => { $(id).hidden = !on; $(id).required = on; };
+  const show = (id, on) => { $(id).hidden = !on; $(id).required = on; $(id).disabled = !on; };
   show('username', m === 'up'); show('email', m !== 'pass'); show('password', m !== 'reset');
   $('password').autocomplete = m === 'in' ? 'current-password' : 'new-password';
   $('toSignup').textContent = m === 'in' ? 'Criar conta' : 'Já tenho conta';
