@@ -366,7 +366,9 @@ $('remove').onclick = async () => {
 };
 $('send').onclick = () => {
   $('linkRow').hidden = row.owner !== user.id; $('linkOut').hidden = true; $('shareMsg').textContent = '';
-  $('toUser').value = ''; $('share').showModal();
+  $('toUser').value = ''; $('linkView').disabled = $('linkEdit').disabled = !!row.no_link;
+  if(row.no_link && row.owner === user.id) $('shareMsg').textContent = 'Esta lista tem o link bloqueado por causa das fotos dela. Crie uma nova tier list para usar os links.';
+  $('share').showModal();
 };
 $('shareClose').onclick = () => $('share').close();
 async function makeLink(edit){

@@ -147,3 +147,5 @@ body.view #pool{margin-top:16px}
 /* cada nível é um bloco separado, fechado por uma linha grossa na cor dele */
 #tiers{border:0;background:none;border-radius:0;overflow:visible;display:flex;flex-direction:column;gap:14px}
 .tier,.tier:last-child{background:var(--s1);border:1px solid color-mix(in srgb,var(--c) 45%,#000);border-bottom:4px solid var(--c);border-radius:12px;overflow:hidden}
+#shareMsg:not(:empty){color:#ffb648;font-size:13.5px;line-height:1.45}
+#share button:disabled{opacity:.4;cursor:not-allowed}
