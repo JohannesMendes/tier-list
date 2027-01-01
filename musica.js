@@ -6,12 +6,12 @@ const pref = (k, v) => { try { if(v === undefined) return localStorage.getItem('
 // ---------- animação de entrada ----------
 let introTimer;
 function intro(){
-  const i = $('intro'); clearTimeout(introTimer);
+  const i = $('intro'); if(!i) return; clearTimeout(introTimer);
   i.classList.remove('play'); i.hidden = false; void i.offsetWidth; i.classList.add('play');
   introTimer = setTimeout(() => i.hidden = true, 2100);
 }
-$('intro').onclick = () => $('intro').hidden = true;
-if(pref('intro') === 'off' || matchMedia('(prefers-reduced-motion: reduce)').matches) $('intro').hidden = true; else intro();
+if($('intro')) $('intro').onclick = () => $('intro').hidden = true;
+if(!$('intro')) {} else if(pref('intro') === 'off' || matchMedia('(prefers-reduced-motion: reduce)').matches) $('intro').hidden = true; else intro();
 $('introOn').checked = pref('intro') !== 'off';
 $('introOn').onchange = e => pref('intro', e.target.checked ? 'on' : 'off');
 $('replay').onclick = () => { $('settings').close(); intro(); };
