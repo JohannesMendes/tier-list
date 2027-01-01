@@ -20,7 +20,7 @@ label.field{display:flex;flex-direction:column;gap:6px;font-size:13px;color:var(
 #top{display:flex;align-items:center;justify-content:space-between;height:64px;border-bottom:1px solid var(--line);margin-bottom:28px}
 .brand{display:flex;align-items:center;gap:10px;font-weight:600;font-size:15px;background:none;border:0;padding:0}
 .brand:hover{background:none}
-.mark{display:grid;gap:2px;width:20px}.mark i{height:5px;border-radius:2px;background:#ff5d6c}.mark i:nth-child(2){background:#ffb648;width:75%}.mark i:nth-child(3){background:#4cc38a;width:50%}
+.mark{display:block;width:28px;height:28px;flex:none}
 #meBtn{height:44px;padding:0 10px 0 6px;border-radius:999px;background:none;border-color:var(--line)}
 .avatar{width:32px;height:32px;border-radius:50%;object-fit:cover;background:var(--s2) center/cover;display:grid;place-items:center;font-weight:600;font-size:13px;flex:none;overflow:hidden}
 .avatar.big{width:96px;height:96px;font-size:32px}
@@ -179,11 +179,11 @@ select{justify-content:flex-start;width:100%}
 dialog .row select{width:auto}
 #intro{position:fixed;inset:0;z-index:50;background:#000;display:flex;align-items:center;justify-content:center;flex-direction:column;gap:22px;cursor:pointer}
 #intro strong{font-size:30px;font-weight:600;letter-spacing:-.03em;opacity:0}
-.introBars{display:grid;gap:8px;width:120px}
-.introBars i{height:22px;border-radius:6px;background:#ff5d6c;transform-origin:left;transform:scaleX(0)}
-.introBars i:nth-child(2){background:#ffb648;width:75%}.introBars i:nth-child(3){background:#4cc38a;width:50%}
-#intro.play .introBars i{animation:bar .6s cubic-bezier(.2,.8,.2,1) forwards}
-#intro.play .introBars i:nth-child(2){animation-delay:.15s}#intro.play .introBars i:nth-child(3){animation-delay:.3s}
+.introLogo{width:132px;height:132px;overflow:visible;stroke:none}
+.introLogo g.lb,.introLogo g.lf{opacity:0}
+#intro.play g.lb{animation:cardL .6s cubic-bezier(.2,.8,.2,1) forwards}
+#intro.play g.lf{animation:cardL .6s .2s cubic-bezier(.2,.8,.2,1) forwards}
+@keyframes cardL{from{opacity:0;transform:translateY(18px)}to{opacity:1;transform:none}}
 #intro.play strong{animation:rise .6s .65s ease-out forwards}
 #intro.play{animation:leave .45s 1.6s ease-in forwards}
 @keyframes bar{to{transform:scaleX(1)}}
