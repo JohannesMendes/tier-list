@@ -8,7 +8,7 @@ let introTimer;
 function intro(){
   const i = $('intro'); clearTimeout(introTimer);
   i.classList.remove('play'); i.hidden = false; void i.offsetWidth; i.classList.add('play');
-  introTimer = setTimeout(() => i.hidden = true, 2100);
+  introTimer = setTimeout(() => i.hidden = true, 2400);
 }
 $('intro').onclick = () => $('intro').hidden = true;
 if(pref('intro') === 'off' || matchMedia('(prefers-reduced-motion: reduce)').matches) $('intro').hidden = true; else intro();
