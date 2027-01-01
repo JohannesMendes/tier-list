@@ -5,16 +5,16 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Tier List</title>
 <meta name="color-scheme" content="dark">
-<link rel="icon" href="logo.svg" type="image/svg+xml">
+<link rel="icon" href="logo.svg?v=2" type="image/svg+xml">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
-<div id="intro" aria-hidden="true"><svg class="introLogo" viewBox="0 0 64 64"><g class="lb"><rect x="19" y="5" width="36" height="46" rx="9" fill="#6fd3ff" transform="rotate(13 37 28)"/></g><g class="lf"><g transform="rotate(-9 28 35)"><rect x="8" y="10" width="40" height="50" rx="10" fill="#ff5d8f" stroke="#000" stroke-width="3"/><path d="M36.5 26c-3-4.500-17-4.500-17 3s17 5.500 17 13-13.500 9-18 3.500" fill="none" stroke="#000" stroke-width="7.500" stroke-linecap="round"/></g></g></svg><strong>Tier List</strong></div>
+<div id="intro" aria-hidden="true"><svg class="introLogo" viewBox="0 0 64 64"><rect width="64" height="64" rx="15" fill="#f4f4f5"/><g class="lb"><path d="M11 15h30v10H31v28H21V25H11z" fill="#0b0b0d"/></g><g class="lf"><path d="M35 29h9v15h10v9H35z" fill="#ff3d6e"/></g></svg><strong>Tier List</strong></div>
 <div class="wrap">
 
 <section id="auth" hidden>
   <form class="auth" id="authForm">
-    <div class="brand"><img class="mark" src="logo.svg" alt="">Tier List</div>
+    <div class="brand"><img class="mark" src="logo.svg?v=2" alt="">Tier List</div>
     <h1 id="authTitle">Entrar</h1>
     <input id="username" placeholder="Nome de usuário" autocomplete="off" pattern="[A-Za-z0-9_.]{3,20}" title="3 a 20 letras, números, ponto ou _">
     <input id="email" type="email" placeholder="E-mail" autocomplete="username">
@@ -28,7 +28,7 @@
 
 <div id="app" hidden>
 <header id="top">
-  <button class="brand" id="logo"><img class="mark" src="logo.svg" alt="">Tier List</button>
+  <button class="brand" id="logo"><img class="mark" src="logo.svg?v=2" alt="">Tier List</button>
   <div class="topright"><button class="ghost" id="playBtn" aria-label="Tocar música" title="Tocar música"><svg viewBox="0 0 24 24"><path d="M7 5l12 7-12 7z"/></svg></button><button class="ghost" id="cfgBtn" aria-label="Configurações" title="Configurações"><svg viewBox="0 0 24 24"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0M16 4v4M10 10v4M18 16v4"/></svg></button><button id="meBtn" aria-label="Meu perfil"><span class="avatar" id="meAvatar"></span><span class="who"><span id="meName"></span><small id="meUser"></small></span></button></div>
 </header>
 
