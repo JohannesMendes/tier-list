@@ -164,12 +164,47 @@ function markSeen(id){
   seen.set(id);
   document.querySelectorAll('.card').forEach(c => c.classList.toggle('last', c.dataset.id === id));
 }
+// ---------- várias fotos da mesma pessoa ----------
+let pic = 0;
+const picsOf = it => [it.src, ...(it.more || [])];
+function renderPics(){
+  const it = S.items[current]; if(!it) return;
+  const all = picsOf(it); pic = Math.min(pic, all.length - 1);
+  $('dImg').src = all[pic];
+  const by = authorOf(all[pic]); $('dBy').hidden = !by;
+  if(by) $('dBy').replaceChildren('Colocada por', authorTag('span', 'dono', by));
+  $('dThumbs').replaceChildren(...(all.length > 1 ? all : []).map((src, i) => {
+    const b = el('button', {type:'button', ariaLabel:'Ver foto ' + (i + 1), onclick:() => { pic = i; renderPics(); }}, el('img', {src, alt:''}));
+    b.setAttribute('aria-pressed', i === pic); return b;
+  }));
+  $('dDrop').hidden = view || pic === 0;
+}
+async function addMore(list){
+  const item = current, target = row.id;
+  for(const f of list){
+    if(!f.type.startsWith('image/')) continue;
+    $('status').textContent = $('dAdd').textContent = 'Enviando foto…';
+    try {
+      const src = await upload(f, 1400), it = S.items[item];
+      if(row?.id !== target || !it) break;
+      (it.more ||= []).push(src); render(); save();
+      if(current === item){ pic = it.more.length; renderPics(); }
+    } catch { alert('Não consegui enviar ' + f.name); }
+  }
+  $('dAdd').textContent = '+ Foto dessa pessoa';
+}
+$('dAdd').onclick = () => $('moreFiles').click();
+$('moreFiles').onchange = e => { addMore([...e.target.files]); e.target.value = ''; };
+$('dDrop').onclick = () => { const it = S.items[current]; if(!it?.more || !pic) return;
+  it.more.splice(pic - 1, 1); if(!it.more.length) delete it.more; pic--; renderPics(); render(); save(); };
+
 function card(id){
   const it = S.items[id], c = el('div', {className:'card'});
   c.dataset.id = id; c.style.setProperty('--s', it.scale);
   c.append(el('img', {alt:it.name, onload:e => c.style.setProperty('--ar', e.target.naturalWidth / e.target.naturalHeight), src:it.src}));
   if(it.name) c.append(el('span', {className:'name', textContent:it.name}));
   const net = network(it.link); if(net) c.append(el('span', {className:'net', textContent:net}));
+  if(it.more?.length){ c.classList.add('multi'); c.append(el('span', {className:'qt', textContent:'+' + it.more.length, title:picsOf(it).length + ' fotos'})); }
   const by = authorOf(it.src); if(by) c.append(authorTag('span', 'by', by));
   c.tabIndex = 0; c.onkeydown = e => { if(e.key === 'Enter') show(id); };
   c.onpointerdown = e => drag(e, c);
@@ -243,8 +278,7 @@ function show(id){
   $('dPrev').hidden = $('dNext').hidden = !many;
   $('dPos').hidden = at < 0; $('dPos').textContent = 'Sem classificação: ' + (at + 1) + ' de ' + S.pool.length;
   markSeen(id);
-  $('dImg').src = it.src; const by = authorOf(it.src); $('dBy').hidden = !by;
-  if(by) $('dBy').replaceChildren('Colocada por', authorTag('span', 'dono', by));
+  pic = 0; renderPics();
   $('dName').value = it.name; $('dName').readOnly = view;
   $('dLink').value = it.link; $('dScale').value = it.scale; go();
   const own = opsOf(id).find(o => o.user_id === user.id);
@@ -278,7 +312,8 @@ async function upload(f, max){
   return sb.storage.from('fotos').getPublicUrl(path).data.publicUrl;
 }
 async function addFiles(list, tier){
-  if(view || !user) return;
+  if(view || !user || !row) return;
+  if($('dlg').open) return addMore(list);          // com a foto aberta, colar ou soltar soma nela
   const target = row.id;
   for(const f of list){
     if(!f.type.startsWith('image/')) continue;

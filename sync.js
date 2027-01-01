@@ -17,6 +17,11 @@ function merge(base, mine, theirs){
     const b = base.items[id], m = mine.items[id], t = theirs.items[id];
     if(b && (!m || !t)) continue;              // alguém apagou
     items[id] = !b ? clone(m || t) : {src:t.src, name:pick(b.name,m.name,t.name), link:pick(b.link,m.link,t.link), scale:pick(b.scale,m.scale,t.scale)};
+    if(b){ // fotos extras: junto o que cada um adicionou e respeito o que cada um tirou
+      const was = b.more || [], ours = m.more || [], more = (t.more || []).filter(u => ours.includes(u) || !was.includes(u));
+      ours.forEach(u => { if(!was.includes(u) && !more.includes(u)) more.push(u); });
+      if(more.length) items[id].more = more;
+    }
   }
   const by = d => new Map(d.tiers.map(x => [x.id, x]));
   const B = by(base), M = by(mine), T = by(theirs);
