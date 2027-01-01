@@ -166,6 +166,7 @@ function markSeen(id){
 }
 // ---------- várias fotos da mesma pessoa ----------
 let pic = 0;
+const ADD_TEXT = 'Clique ou arraste aqui fotos do computador';
 const picsOf = it => [it.src, ...(it.more || [])];
 function renderPics(){
   const it = S.items[current]; if(!it) return;
@@ -178,6 +179,24 @@ function renderPics(){
     b.setAttribute('aria-pressed', i === pic); return b;
   }));
   $('dDrop').hidden = view || pic === 0;
+  const rest = Object.keys(S.items).filter(i => i !== current);
+  $('dJoin').hidden = view || !rest.length;
+  if($('dJoin').hidden) $('dPick').hidden = true;
+  $('dPick').replaceChildren(...rest.map(i => {
+    const o = S.items[i], b = el('button', {type:'button', title:o.name || 'Sem nome', ariaLabel:'Juntar ' + (o.name || 'esta foto'), onclick:() => join(i)}, el('img', {src:o.src, alt:''}));
+    return b;
+  }));
+}
+// traz um card que já existe pra dentro desta pessoa
+function join(other){
+  const it = S.items[current], o = S.items[other]; if(view || !it || !o) return;
+  if(!confirm('Juntar ' + (o.name ? '"' + o.name + '"' : 'esta foto') + ' nesta pessoa? Ela deixa de ser um card separado.')) return;
+  const add = picsOf(o).filter(src => !picsOf(it).includes(src));
+  if(add.length) (it.more ||= []).push(...add);
+  it.name ||= o.name; it.link ||= o.link; $('dName').value = it.name; $('dLink').value = it.link; go();
+  delete S.items[other];
+  S.pool = S.pool.filter(i => i !== other); S.tiers.forEach(t => t.items = t.items.filter(i => i !== other));
+  render(); show(current); save();
 }
 async function addMore(list){
   const item = current, target = row.id;
@@ -191,9 +210,13 @@ async function addMore(list){
       if(current === item){ pic = it.more.length; renderPics(); }
     } catch { alert('Não consegui enviar ' + f.name); }
   }
-  $('dAdd').textContent = '+ Foto dessa pessoa';
+  $('dAdd').textContent = ADD_TEXT;
 }
 $('dAdd').onclick = () => $('moreFiles').click();
+$('dJoin').onclick = () => $('dPick').hidden = !$('dPick').hidden;
+for(const ev of ['dragenter','dragover']) $('dlg').addEventListener(ev, () => { if(!view) $('dAdd').classList.add('over'); });
+$('dlg').addEventListener('dragleave', e => { if(!$('dlg').contains(e.relatedTarget)) $('dAdd').classList.remove('over'); });
+$('dlg').addEventListener('drop', () => $('dAdd').classList.remove('over'));
 $('moreFiles').onchange = e => { addMore([...e.target.files]); e.target.value = ''; };
 $('dDrop').onclick = () => { const it = S.items[current]; if(!it?.more || !pic) return;
   it.more.splice(pic - 1, 1); if(!it.more.length) delete it.more; pic--; renderPics(); render(); save(); };
@@ -278,7 +301,7 @@ function show(id){
   $('dPrev').hidden = $('dNext').hidden = !many;
   $('dPos').hidden = at < 0; $('dPos').textContent = 'Sem classificação: ' + (at + 1) + ' de ' + S.pool.length;
   markSeen(id);
-  pic = 0; renderPics();
+  pic = 0; $('dPick').hidden = true; renderPics();
   $('dName').value = it.name; $('dName').readOnly = view;
   $('dLink').value = it.link; $('dScale').value = it.scale; go();
   const own = opsOf(id).find(o => o.user_id === user.id);
